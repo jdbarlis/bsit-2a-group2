@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Penaranda Tourist Map</title>
+
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+<!-- Leaflet Routing Machine CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+
+<style>
+/* RESET */
+* { margin:0; 
+  padding:0; 
+  box-sizing:border-box; }
+  
+html, body { height:100%;
+   width:100%; 
+   font-family:'Poppins',
+   sans-serif; }
+
+/* MAP */
+#map { height:100vh; width:100%; }
+
+/* HEADER MENU */
+header { position:fixed;
+   top:10px;
+   left:10px; 
+   z-index:1100; }
+
+#menu-btn { font-size:24px; 
+  padding:12px 24px; 
+  background-color:#1e90ff; 
+  color:white; border:none; 
+  border-radius:10px; 
+  cursor:pointer; 
+  box-shadow:0 4px 12px rgba(0,0,0,0.2); 
+  transition:all 0.3s ease; }
+
+#menu-btn:hover { background-color:#0077e6;
+   transform:translateY(-2px); }
+
+/* BOTTOM MENU */
+#popup-nav { position:fixed; 
+  bottom:-100%; left:0; 
+  width:100%; 
+  height:250px; 
+  background:#e6f2ff; 
+  border-radius:10px 10px 0 0; 
+  box-shadow:0 -4px 15px rgba(0,0,0,0.3); 
+  padding:20px; 
+  transition:bottom 0.4s ease; 
+  z-index:1100; 
+  pointer-events:none; }
+
+#popup-nav.show { bottom:0; 
+  pointer-events:auto; }
+
+#popup-nav ul { list-style:none; 
+  display:flex; 
+  justify-content:space-around; }
+
+#popup-nav a { text-decoration:none;
+  color:#1e90ff; 
+  font-weight:bold; 
+  font-size:18px; 
+  padding:6px 12px; 
+  border-radius:6px; 
+  transition:all 0.2s ease; }
+
+#popup-nav a:hover { color:#fff; 
+  background-color:#0077e6; }
+
+/* OVERLAY */
+#overlay { position:fixed; 
+  top:0; left:0; 
+  width:100%; 
+  height:100%; 
+  background:rgba(0,0,0,0.3); 
+  opacity:0; 
+  pointer-events:none; 
+  z-index:1099; 
+  transition:opacity 0.3s; }
+
+#overlay.active { opacity:1; 
+  pointer-events:auto; }
+
+/* SIDE PANEL */
+#side-panel { 
+  position:fixed; 
+  top:50%; 
+  right:-520px; 
+  width:500px; 
+  height:80%; 
+  background:#f0f8ff; 
+  box-shadow:-4px 0 20px rgba(0,0,0,0.3); 
+  z-index:998; 
+  transition:right 0.4s ease; 
+  padding:20px; 
+  overflow-y:auto; 
+  border-radius:15px; 
+  transform:translateY(-50%); }
+
+  @media (max-width: 600px) {
+  #side-panel {
+    width: 60%;       
+    height: 30%;     
+    right: -65%;      
+    padding: 15px;    
+  }
+}
+
+#side-panel.show { right:20px; }
+
+#side-panel h2 { font-size:28px;
+   font-weight:bold; 
+   color:#1e3d7b; 
+   margin-bottom:15px; 
+   text-align:center; }
+
+#side-panel p { font-size:20px; 
+  line-height:1.5; 
+  color:#1a1a1a; 
+  text-align:justify; }
+
+#side-panel img { width:100%; 
+  height:220px; 
+  object-fit:cover;
+  border-radius:12px; 
+  margin:0 auto 15px auto; 
+  display:block; 
+  box-shadow:0 4px 15px rgba(30,144,255,0.3); }
+
+#side-panel .close-btn {
+  position:relative;
+ 
+  bottom:px; 
+  left:50%; 
+  transform:translateX(-50%); 
+  background:#1e90ff; 
+  color:white; 
+  border:none; 
+  border-radius:5px; 
+  padding:10px 25px; 
+  font-weight:bold; 
+  cursor:pointer; 
+  box-shadow:0 4px 12px rgba(0,0,0,0.2); }
+
+#side-panel .close-btn:hover { background:#0077e6; }
+
+/* MARKERS */
+.blue-circle { background-color:#1e90ff; 
+  width:24px; 
+  height:24px; 
+  border-radius:50%; 
+  border:3px solid white; 
+  transition:transform 0.3s ease, opacity 0.3s ease; }
+
+.blue-circle.shrink { transform:scale(0); 
+  opacity:0; }
+
+.glow-marker { width:20px; 
+  height:20px; 
+  background:#43a7ff; 
+  border-radius:50%; 
+  box-shadow:0 0 12px #43a7ff, 0 0 25px #43a7ff; }
+
+/* SEARCH BAR */
+#search-input::placeholder { color:#007bff; 
+  font-size:20px; 
+  opacity:1; }
+
+#search-container { position:fixed; 
+  top:80px; 
+  left:0; 
+  z-index:10000; 
+  width:280px;
+  z-index: 1100px; }
+  
+#search-input { width:100%; 
+  padding:12px 16px; 
+  border-radius:12px; 
+  border:none; 
+  font-size:16px; 
+  box-shadow:0 4px 12px rgba(0,0,0,0.15); 
+  outline:none; }
+  
+#search-results { position:absolute; 
+  top:50px; 
+  width:100%; 
+  background:#e6f2ff; 
+  border-radius:10px; 
+  box-shadow:0 4px 12px rgba(0,0,0,0.2); 
+  max-height:250px; 
+  overflow-y:auto; 
+  display:none; }
+
+#search-results div { padding:12px; 
+  cursor:pointer; 
+  border-bottom:1px solid #ddd; 
+  font-size:18px; color:#1e3d7b; 
+  font-weight:bold; }
+
+#search-results div:hover { background:rgba(30,144,255,0.2); 
+  border-radius:8px; 
+  color:#0077e6; }
+
+/* LEFT-ALIGNED ROUTING PANEL */
+.leaflet-routing-container { left:-1100px !important; 
+  top:400px !important; 
+  transform:none; 
+  width:auto !important; 
+  max-width:350px; 
+  background:rgba(30,144,255,0.95); 
+  padding:15px; 
+  border-radius:10px; 
+  box-shadow:0 4px 12px rgba(0,0,0,0.3); 
+  z-index:10000; 
+  color:white; 
+  font-weight:bold; }
+
+.leaflet-routing-container * { color:white; }
+
+/* RESPONSIVE */
+@media screen and
+(max-width:768px){ 
+#side-panel{width:90%;} 
+#search-container{
+ right:20px;
+ width:90%;} }
+
+</style>
+</head>
+<body>
+
+<header>
+  <button id="menu-btn">☰ Menu</button>
+  <nav id="popup-nav">
+    <ul>
+      <li><a href="about.html" class="nav-link">About</a></li>
+      <li><a href="contact.html" class="nav-link">Contact</a></li>
+    </ul>
+  </nav>
+</header>
+
+<div id="overlay"></div>
+
+<div id="search-container">
+  <input type="text" id="search-input" placeholder="Search location...">
+  <div id="search-results"></div>
+</div>
+
+<div id="side-panel">
+  <div id="panel-content"></div>
+  <button class="close-btn">Close</button>
+</div>
+
+<div id="map"></div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+
+<script>
+let routingControl = null;
+
+/* MENU TOGGLE */
+const menuBtn = document.getElementById("menu-btn");
+const popupNav = document.getElementById("popup-nav");
+const overlay = document.getElementById("overlay");
+
+menuBtn.addEventListener("click", () => { popupNav.classList.toggle("show"); overlay.classList.toggle("active"); });
+overlay.addEventListener("click", () => { popupNav.classList.remove("show"); overlay.classList.remove("active"); });
+
+/* MAP INIT */
+const map = L.map("map", { zoomControl:false }).setView([15.355,121.0],13);
+L.control.zoom({ position:"topright" }).addTo(map);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png").addTo(map);
+
+/* TOURIST LOCATIONS */
+const locations=[
+  {name:"Municipal Hall",
+  lat:15.36529,
+  lng:121.01422,
+  description:"The Peñaranda Municipal Hall is the main government building of \n Peñaranda, a municipality in Nueva Ecija, Central Luzon, Philippines. Located in Barangay Sinasajan, In front of the building stands a historical marker that summarizes the town’s origins, including its former name (Mapisong) and its naming after José María Peñaranda, a Spanish civil engineer.",
+  image:"minicipalhall.jpg"},
+
+  {name:"Peñaranda Arc",
+  lat:15.35402,
+  lng:120.98146,
+  description:"The Peñaranda Arch is a welcome landmark located at the entrance of Peñaranda, Nueva Ecija. It serves as a gateway to the town, featuring the name “PEÑARANDA” prominently across the structure along with the municipal seal. The arch marks the boundary of the municipality and symbolizes the town’s heritage, which traces back to its original name, Mapisong.",
+  image:"penarandaarc.jpg"},
+
+  {name:"Peñaranda Irrigation",
+  lat:15.34847,
+  lng:121.00990,
+  description:"The Peñaranda Irrigation System (Penris) is a major historic irrigation infrastructure in Peñaranda, Nueva Ecija. Built between 1925 and 1930, it helps irrigate thousands of hectares of farmland in the region.",
+  image:"irrigation.jpg"},
+
+  {name:"Saint Francis Church",
+  lat:15.35370,
+  lng:121.00218,
+  description:"St. Francis of Assisi Parish is a historic Catholic church in Peñaranda, Nueva Ecija. Founded in 1853 and completed in 1889, it features Baroque architecture and serves as one of the town’s most important religious and cultural landmarks.",
+  image:"church.jpg"},
+
+  {name:"One Bella Food Park",
+  lat:15.35642,
+  lng:120.98493,
+  description:"One Bella Food Park is located at Gapan Fort Magsaysay, Road Corner Street, Peñaranda, Nueva Ecija where it  offers a wide variety of dishes in a spacious open-air setting, making it an ideal spot for relaxed family dinners. You can explore plenty of Instagram-worthy photo areas while the kids enjoy their time at the playground, creating a fun and memorable experience for everyone.",
+  image:"foodpark.jpg"},
+
+  {name:"Razon Farm and Resort",
+  lat:15.37313,
+  lng:121.00276,
+  description:"Razon Farm and Resort is located at LIWASAN Opposite Barangay Hall, Peñaranda, Nueva Ecija where it offers a relaxing countryside escape featuring refreshing pools, cozy cottages, and spacious outdoor areas perfect for family outings and group gatherings. Surrounded by greenery and fresh air, the resort provides a peaceful environment with amenities for swimming, picnics, events, and leisure activities—an ideal destination for guests looking to unwind and enjoy nature.",
+  image:"razon.jpg"},
+
+  {name:"Kristine Rica Resort",
+  lat:15.37032,
+  lng:121.01420,
+  description:"Kristine Rica Resort is located at Sinisajan, Peñaranda, Nueva Ecija it is a family-friendly destination featuring refreshing swimming pools, comfortable cottages, and spacious areas for relaxation and gatherings. It offers a laid-back atmosphere perfect for day trips, celebrations, and weekend getaways, giving guests a relaxing place to swim, unwind, and enjoy quality time with loved ones.",
+  image:"kristinerica.jpg"},
+
+  {name:"D' Mariner's Resort",
+  lat:15.34289,
+  lng:121.01048,
+  description:"D Mariners Resort is located at Barangay San Josef, Lacuna St, Peñaranda, Nueva Ecija, where it brings a coastal-inspired getaway to guests with its inviting pools, breezy open spaces, and relaxing atmosphere. Designed for both fun and leisure, the resort offers spots perfect for swimming and casual gatherings. Whether you’re visiting for a quick dip or a full day of unwinding, D Mariners Resort delivers a refreshing escape with a touch of seaside charm.",
+  image:"mariners.jpg"},
+
+  {name:"Jerry De Alicia Farm & Resort",
+  lat:15.36561,
+  lng:120.99814,
+  description:"Jerry de Alicia Resort is located at Las Piñas, Peñaranda, Nueva Ecija, where it offers a welcoming retreat with its clean, well-kept pools, spacious lounging areas, and family-friendly ambiance. Known for its relaxed provincial charm, the resort provides an ideal setting for casual celebrations, weekend bonding, and refreshing day trips. With its peaceful surroundings and comfortable amenities, Jerry de Alicia Resort gives guests a simple yet memorable place to unwind and enjoy.",
+  image:"jerry.jpg"},
+
+  {name:"Victoria's Events Place and Resort",
+  lat:15.33551,
+  lng:121.01834,
+  description:"Victoria Events is located at Barangay Callos, Peñaranda, Nueva Ecija Place is a small yet charming venue ideal for intimate gatherings and special celebrations. With its clean, well-arranged space and welcoming atmosphere, it’s a great choice for birthdays, meetings, and family events. Despite its size, the venue offers a comfortable and pleasant setting that makes every occasion feel special.",
+  image:"victoria.jpg"},
+
+  {name:"Villa Nitashlie Private Resort",
+  lat:15.33762,
+  lng:121.00678,
+  description:"Villa Natashlie is located at Sitio Sto. Nino, Penaranda, Nueva Ecija, it is a small, cozy resort ideal for private gatherings and intimate celebrations. With its peaceful atmosphere, inviting pool, and exclusive setting, it offers a comfortable space for families and friends to relax, celebrate, and enjoy quality time together.",
+  image:"villanatashlie.jpg"},
+  
+  {name:"Terraza Del Rio Private Resort & Events Place",
+  lat:15.33805,
+  lng:121.01705,
+  description:"Events Place located at Barangay Callos, Peñaranda, Nueva Ecija, It is a peaceful riverside venue ideal for family getaways, celebrations, and special events. The resort offers private pools, cozy accommodations, and spacious event areas.",
+  image:"teraza.jpg"}
+];
+
+/* ICONS */
+const circleIcon = L.divIcon({className:"blue-circle",iconSize:[24,24]});
+const bluePin = L.icon({iconUrl:"https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-blue.png",shadowUrl:"https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png",iconSize:[25,41],iconAnchor:[12,41],popupAnchor:[1,-34]});
+
+/* SIDE PANEL */
+const sidePanel=document.getElementById("side-panel");
+const panelContent=document.getElementById("panel-content");
+const closeBtn=sidePanel.querySelector(".close-btn");
+closeBtn.addEventListener("click",()=>{sidePanel.classList.remove("show");
+ if(routingControl){map.removeControl(routingControl); routingControl=null;}});
+
+/* USER LOCATION TRACKING */
+let userMarker=null; let accuracyCircle=null; let firstUpdate=true;
+const glowingIcon=L.divIcon({className:"glow-marker",iconSize:[20,20]});
+
+if(navigator.geolocation)
+{navigator.geolocation.watchPosition((pos)=>{const lat=pos.coords.latitude; const lng=pos.coords.longitude; 
+  const accuracy=pos.coords.accuracy; const newLatLng=[lat,lng]; 
+  if(!userMarker) userMarker=L.marker(newLatLng,{icon:glowingIcon}).addTo(map);
+   else userMarker.setLatLng(newLatLng); 
+   if(!accuracyCircle){accuracyCircle=L.circle(newLatLng,{radius:accuracy,color:"#1e90ff",fillColor:"#1e90ff",fillOpacity:0.3}).addTo(map);}
+    else {accuracyCircle.setLatLng(newLatLng); accuracyCircle.setRadius(accuracy);} if(firstUpdate){map.setView(newLatLng,16); firstUpdate=false;}},
+    ()=>alert("Unable to access your location."),{enableHighAccuracy:true,maximumAge:5000,timeout:10000});} else {alert("Geolocation not supported.");}
+
+/* CREATE ROUTE FUNCTION */
+function createRoute(toLatLng)
+{if(!userMarker){alert("User location not yet determined!"); return;} 
+if(routingControl) map.removeControl(routingControl);
+ routingControl=L.Routing.control({waypoints:[userMarker.getLatLng(),L.latLng(toLatLng.lat,toLatLng.lng)],
+  lineOptions:{styles:[{color:'red',opacity:0.9,weight:5}]},
+  createMarker:function(i,wp){return L.marker(wp.latLng);},
+  routeWhileDragging:false,draggableWaypoints:false,addWaypoints:false}).addTo(map);}
+
+/* TOURIST MARKERS */
+locations.forEach((loc)=>{let isPin=false;
+   let marker=L.marker([loc.lat,loc.lng],{icon:circleIcon}).addTo(map);
+    marker.bindTooltip(loc.name,
+    {direction:"top",opacity:0.8}); 
+    function handleClick(){const el=marker.getElement(); 
+      if(!el) return; el.classList.add("shrink"); 
+      setTimeout(()=>{map.removeLayer(marker); marker=L.marker([loc.lat,loc.lng],
+        {icon:isPin?circleIcon:bluePin}).addTo(map); isPin=!isPin; 
+        marker.on("click",handleClick); 
+        panelContent.innerHTML=`<h2 style="font-size:30px; 
+        font-weight:bold;">${loc.name}</h2><img src="${loc.image}" 
+        alt="${loc.name}"><p style="font-size:20px">${loc.description}</p>`; 
+        sidePanel.classList.add("show"); createRoute({lat:loc.lat,lng:loc.lng});
+      },300);} marker.on("click",handleClick); });
+
+/* SEARCH BAR */
+const searchInput=document.getElementById("search-input");
+
+const searchResults=document.getElementById("search-results");
+
+searchInput.addEventListener("input",()=>{const query=searchInput.value.toLowerCase().trim();
+   searchResults.innerHTML=""; if(!query){searchResults.style.display="none";
+    return;} const matches=locations.filter((loc)=>loc.name.toLowerCase().includes(query));
+     if(matches.length===0){searchResults.style.display="none"; return;}
+      searchResults.style.display="block";
+       matches.forEach((loc)=>{const resultItem=document.createElement("div");
+        resultItem.textContent=loc.name; resultItem.addEventListener("click",()=>{map.setView([loc.lat,loc.lng],17);
+           panelContent.innerHTML=`<h2 style="font-size:30px;
+            font-weight:bold;">${loc.name}</h2><img src="${loc.image}" alt="${loc.name}"><p style="font-size:20px">${loc.description}</p>`;
+            sidePanel.classList.add("show"); searchResults.style.display="none";
+             searchInput.value="";
+              createRoute({lat:loc.lat,lng:loc.lng});});
+               searchResults.appendChild(resultItem);});});
+
+document.addEventListener("click",(e)=>{const searchContainer=document.getElementById("search-container");
+ if(!searchContainer.contains(e.target)) searchResults.style.display="none";});
+</script>
+
+</body>
+</html>
